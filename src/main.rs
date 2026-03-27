@@ -1,29 +1,30 @@
 mod types;
-use types::GpuSample;
+mod gpu_stream;
+mod metric_server;
 
-use std::{io::Error, process::Stdio};
+use types::Metrics;
+
+use gpu_stream::handle_intel_stream;
+
+use metric_server::handle_metric_server;
+
+use std::{io::Error, sync::Arc};
 
 use tokio::{
-    self,
-    io::{AsyncBufReadExt, BufReader},
-    process::{Child, ChildStdout, Command},
+    self, try_join,
 };
 
 #[tokio::main]
 async fn main() -> Result<(), Error> {
+    let metrics = Arc::new(Metrics::new()
+    .map_err(|err| Error::new(std::io::ErrorKind::Other, err.to_string()))?);
+
+    try_join!(
+        handle_intel_stream(metrics.clone()),
+        handle_metric_server(metrics.clone())
+    )?;
+
+    Ok(())
 }
 
-async fn handle_stream()
 
-async fn get_stream() -> Result<(Child, ChildStdout), Error> {
-    let mut child = Command::new("intel_gpu_top")
-        .args(&["-J", "-s", "500"])
-        .stdout(Stdio::piped())
-        .spawn()?;
-
-    let stdout = child
-        .stdout
-        .take()
-        .ok_or_else(|| Error::new(std::io::ErrorKind::Other, "Failed to capture stdout"))?;
-    Ok((child, stdout))
-}
